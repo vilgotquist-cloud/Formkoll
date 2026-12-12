@@ -128,6 +128,19 @@ input[type=range]{width:100%;accent-color:var(--red);min-height:44px}
 ol.steps{padding-left:22px;margin:0;display:grid;gap:6px}
 .hero .row{display:flex;gap:8px;flex-wrap:wrap}
 .hero .ghost{background:transparent;color:inherit;box-shadow:inset 0 0 0 2px currentColor}
+.body{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.body div{background:var(--card);border-radius:14px;padding:14px;display:grid;gap:2px;align-content:start}
+.body span{font-size:14px;color:var(--mut);font-weight:600}
+.body b{font:700 26px/1.1 "Barlow Condensed",sans-serif}
+.body small{font-size:13px;color:var(--mut)}
+.body .bad b{color:var(--rest)}.body .good b{color:var(--go)}
+@media(max-width:640px){.body{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.tips{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}
+.tips div{background:var(--card);border-radius:14px;padding:16px}
+.tips h3,.guide h3{font-size:22px;margin-bottom:6px}.tips p,.guide p{margin:0}
+.guide{margin-top:14px;border-top:1px solid var(--line);padding-top:6px}
+.guide summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.guide h3{margin-top:16px}
 footer{padding:28px 0 40px;font-size:14px;color:var(--mut)}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;display:none;z-index:20}
 @media(prefers-reduced-motion:no-preference){.dial circle{transition:stroke-dasharray .6s}}
@@ -185,41 +198,104 @@ function del(col,id){const o={...S[col]};delete o[id];S[col]=o;LM=null;saveLocal
 
 const plan=()=>Object.values(S.plan).sort((a,b)=>a.day-b.day||(a.at||0)-(b.at||0));
 const logs=()=>Object.values(S.logs).sort((a,b)=>b.date.localeCompare(a.date)||(b.at||0)-(a.at||0));
-function lm(){if(!LM){LM={};for(const l of Object.values(S.logs)){const x=LM[l.date]||(LM[l.date]={load:0,max:0});x.load+=(+l.min||0)*(+l.rpe||0);x.max=Math.max(x.max,+l.rpe||0)}}return LM}
+function lm(){if(!LM){LM={};for(const l of Object.values(S.logs)){const x=LM[l.date]||(LM[l.date]={load:0,max:0,tl:0});x.load+=l.tl>0?l.tl*5:(+l.min||0)*(+l.rpe||0);x.tl+=+l.tl||0;x.max=Math.max(x.max,+l.rpe||0)}}return LM}
 const load=d=>lm()[d]?.load||0;
 const maxR=d=>lm()[d]?.max||0;
+const hardDay=d=>maxR(d)>=8||(lm()[d]?.tl||0)>=100;
 const logged=(d,sp)=>Object.values(S.logs).some(l=>l.date===d&&l.sport===sp);
+const hist=(date,k)=>{const a=[];for(let i=1;i<=28;i++){const c=S.checkins[add(date,-i)];if(c&&c[k]>0)a.push(+c[k])}return a};
+const sd=a=>{const m=mean(a);return Math.sqrt(mean(a.map(x=>(x-m)**2)))};
 
 /* ---------- readiness ---------- */
 function ready(date){
- const R=[],ci=S.checkins[date];let sc;
- if(ci){
-  const v=[ci.sq,ci.en,ci.so?6-ci.so:0,ci.st?6-ci.st:0].filter(x=>x>0);
-  const avg=v.length?mean(v):3;
-  sc=v.length?30+(avg-1)/4*70:65;
-  if(!v.length)R.push([0,'Fyll i hur du mår för ett säkrare råd']);
-  if(ci.so>=4)R.push([-1,'Mycket träningsvärk']);
+ const R=[],ci=S.checkins[date]||null,M={};let sc=70,data=0;
+ const subj=ci?[ci.sq,ci.en,ci.so?6-ci.so:0,ci.st?6-ci.st:0].filter(x=>x>0):[];
+ // sleep: Garmin sleep score first, hours as fallback
+ if(ci&&ci.ss>0){data++;M.sleep=ci.ss<60?-2:ci.ss<70?-1:ci.ss>=80?1:0;sc+=Math.max(-16,Math.min(8,(ci.ss-70)*.4));
+  if(ci.ss<60)R.push([-1,'Sömnpoäng '+ci.ss+' – dålig natt']);else if(ci.ss<70)R.push([-1,'Sömnpoäng '+ci.ss+' – lite under bra']);else if(ci.ss>=80)R.push([1,'Sömnpoäng '+ci.ss]);
+  if(ci.sh>0&&ci.sh<6){sc-=4;R.push([-1,'Bara '+sv(ci.sh)+' h sömn'])}}
+ else if(ci&&ci.sh>0){data++;
+  if(ci.sh<6){sc-=12;M.sleep=-2;R.push([-1,'Bara '+sv(ci.sh)+' h sömn'])}else if(ci.sh<7){sc-=5;M.sleep=-1;R.push([-1,sv(ci.sh)+' h sömn – lite kort'])}else if(ci.sh>=8){sc+=4;M.sleep=1;R.push([1,sv(ci.sh)+' h sömn'])}else M.sleep=0}
+ // HRV against own 4-week baseline
+ const hv=hist(date,'hrv');
+ if(ci&&ci.hrv>0&&hv.length>=4){data++;const r=ci.hrv/mean(hv);M.hrv=r;
+  if(r<.9){sc-=15;R.push([-1,'HRV '+Math.round((1-r)*100)+' % under ditt normala'])}else if(r<.95){sc-=7;R.push([-1,'HRV lite under ditt normala'])}else if(r>1.05){sc+=5;R.push([1,'HRV över ditt normala'])}}
+ // resting HR
+ const rh=hist(date,'rhr');
+ if(ci&&ci.rhr>0&&rh.length>=4){data++;const d=ci.rhr-mean(rh);M.rhr=d;
+  if(d>=5){sc-=12;R.push([-1,'Vilopulsen '+Math.round(d)+' slag över ditt normala'])}else if(d>=3){sc-=6;R.push([-1,'Vilopulsen lite förhöjd'])}else if(d<=-2){sc+=3;R.push([1,'Låg vilopuls'])}}
+ // training load: fitness/fatigue from the watch's heart rate data
+ if(ci&&ci.ctl>0&&ci.atl>=0){data++;const f=(ci.ctl-ci.atl)/ci.ctl;M.form=f;
+  if(f<-.3){sc-=12;R.push([-1,'Hög trötthet från träningen senaste veckan'])}else if(f<-.1){sc-=5;R.push([-1,'Viss trötthet från träningen'])}else if(f>.05){sc+=3;R.push([1,'Utvilad i förhållande till din träning'])}}
+ else{const dates=Object.values(S.logs).map(l=>l.date).sort();
+  if(dates.length&&dates[0]<=add(date,-14)){let a=0,c=0;for(let i=1;i<=28;i++){const x=load(add(date,-i));if(i<=7)a+=x;c+=x}c/=4;
+   if(c>0){const q=a/c;M.acwr=q;if(q>1.5){sc-=15;R.push([-1,'Senaste veckan '+q.toFixed(1).replace('.',',')+'× tyngre än ditt normala'])}else if(q>1.3){sc-=7;R.push([-1,'Belastningen har ökat snabbt'])}}}}
+ if(hardDay(add(date,-1))){sc-=8;M.hardY=1;R.push([-1,'Hårt pass igår']);if(hardDay(add(date,-2))){sc-=6;R.push([-1,'Två hårda dagar i rad'])}}
+ let n=0;while(n<14&&load(add(date,-(n+1)))>0)n++;
+ if(n>=6){sc-=10;M.streak=n;R.push([-1,n+' dagar i rad utan vila'])}
+ // how you feel
+ if(subj.length){const avg=mean(subj);sc+=(avg-3)*8;
+  if(ci.so>=4){sc-=5;R.push([-1,'Mycket träningsvärk'])}
   if(ci.en&&ci.en<=2)R.push([-1,'Låg energi']);
   if(ci.st>=4)R.push([-1,'Hög stress']);
   if(ci.sq&&ci.sq<=2)R.push([-1,'Dålig sömnkvalitet']);
-  if(v.length&&avg>=4)R.push([1,'Du känner dig pigg']);
-  if(ci.sh>0){if(ci.sh<6){sc-=12;R.push([-1,'Bara '+sv(ci.sh)+' h sömn'])}else if(ci.sh<7){sc-=5;R.push([-1,sv(ci.sh)+' h sömn – lite kort'])}else if(ci.sh>=8){sc+=4;R.push([1,sv(ci.sh)+' h sömn'])}}
-  const prev=[1,2,3,4,5,6,7].map(i=>S.checkins[add(date,-i)]).filter(Boolean);
-  const hv=prev.map(c=>+c.hrv).filter(x=>x>0);
-  if(ci.hrv>0&&hv.length>=3){const r=ci.hrv/mean(hv);if(r<.9){sc-=15;R.push([-1,'HRV '+Math.round((1-r)*100)+' % under ditt snitt'])}else if(r<.95){sc-=7;R.push([-1,'HRV lite under ditt snitt'])}else if(r>1.05){sc+=4;R.push([1,'HRV över ditt snitt'])}}
-  const rh=prev.map(c=>+c.rhr).filter(x=>x>0);
-  if(ci.rhr>0&&rh.length>=3){const d=ci.rhr-mean(rh);if(d>=5){sc-=12;R.push([-1,'Vilopulsen '+Math.round(d)+' slag över ditt snitt'])}else if(d>=3){sc-=6;R.push([-1,'Vilopulsen lite förhöjd'])}else if(d<=-2){sc+=3;R.push([1,'Låg vilopuls'])}}
-  if(ci.gr>0){sc=sc*.6+ci.gr*.4;R.push([ci.gr>=60?1:ci.gr<40?-1:0,'Garmin träningsberedskap '+ci.gr])}
- }else{sc=65;R.push([0,'Ingen check-in – rådet bygger bara på din träning'])}
- const dates=Object.values(S.logs).map(l=>l.date).sort();
- if(dates.length&&dates[0]<=add(date,-14)){let a=0,c=0;for(let i=1;i<=28;i++){const x=load(add(date,-i));if(i<=7)a+=x;c+=x}c/=4;
-  if(c>0){const q=a/c;if(q>1.5){sc-=15;R.push([-1,'Senaste veckan '+q.toFixed(1).replace('.',',')+'× tyngre än ditt normala'])}else if(q>1.3){sc-=7;R.push([-1,'Belastningen har ökat snabbt'])}}}
- if(maxR(add(date,-1))>=8){sc-=8;R.push([-1,'Hårt pass igår']);if(maxR(add(date,-2))>=8){sc-=6;R.push([-1,'Två hårda dagar i rad'])}}
- let n=0;while(n<14&&load(add(date,-(n+1)))>0)n++;
- if(n>=6){sc-=10;R.push([-1,n+' dagar i rad utan vila'])}
+  if(avg>=4)R.push([1,'Du känner dig pigg'])}
+ else if(data)R.push([0,'Fyll i hur du mår för ett säkrare råd']);
+ else R.push([0,'Ingen data idag – gör en check-in eller hämta från Garmin']);
+ if(ci&&ci.gr>0){sc=sc*.6+ci.gr*.4;R.push([ci.gr>=60?1:ci.gr<40?-1:0,'Garmin träningsberedskap '+ci.gr])}
+ R.sort((a,b)=>a[0]-b[0]);
  sc=Math.round(Math.max(0,Math.min(100,sc)));
- return{sc,lv:sc>=70?'go':sc>=50?'easy':'rest',R,ci};
+ return{sc,lv:sc>=70?'go':sc>=50?'easy':'rest',R,ci,M,has:!!(subj.length||data)};
 }
+
+/* ---------- body data + recovery ---------- */
+function body(date,r){
+ const c=r.ci||{},hv=hist(date,'hrv'),rh=hist(date,'rhr');
+ const rng=a=>a.length>=4?Math.round(mean(a)-sd(a))+'–'+Math.round(mean(a)+sd(a)):'';
+ let w7=0;for(let i=0;i<7;i++)w7+=lm()[add(date,-i)]?.tl||0;
+ const T=[
+  ['Sömn',c.sh?sv(c.sh)+' h':'–',c.ss?'Sömnpoäng '+c.ss:'',r.M.sleep],
+  ['HRV',c.hrv?c.hrv+' ms':'–',rng(hv)?'Normalt '+rng(hv)+' ms':'Normalvärde efter 4 nätter',r.M.hrv==null?null:r.M.hrv<.95?-1:r.M.hrv>1.05?1:0],
+  ['Vilopuls',c.rhr?c.rhr+' slag':'–',rh.length>=4?'Normalt ca '+Math.round(mean(rh)):'',r.M.rhr==null?null:r.M.rhr>=3?-1:r.M.rhr<=-2?1:0],
+  ['Belastning',c.atl>0?'Trötthet '+Math.round(c.atl):w7?'7 dagar: '+Math.round(w7):'–',c.ctl>0?'Kondition '+Math.round(c.ctl):'',r.M.form==null?null:r.M.form<-.1?-1:r.M.form>.05?1:0]];
+ const cl={'-2':'bad','-1':'bad','0':'','1':'good'};
+ return `<div class="body">${T.map(([k,v,s,m])=>`<div class="${cl[m]??''}"><span>${k}</span><b>${esc(v)}</b><small>${esc(s)}</small></div>`).join('')}</div>`;
+}
+const TIP={
+ sleep:['Prioritera sömnen ikväll','Ge dig 8 timmar i sängen: lägg dig 30 minuter tidigare, ha det mörkt och svalt och lägg undan mobilen sista halvtimmen. En tupplur på max 20 minuter före kl 15 kan hjälpa idag.'],
+ hrv:['Kroppen är stressad – ta det lugnt','Lätt rörelse som en promenad är bättre än att sitta still hela dagen. Undvik alkohol ikväll – den sänker HRV och gör sömnen sämre. Drick ordentligt med vatten.'],
+ rhr:['Förhöjd vilopuls – känn efter','Ont i halsen, frusen eller ovanligt trött? Då kan du vara på väg att bli sjuk. Vila helt och träna aldrig hårt med feber. Annars kan det vara en hård vecka, dålig sömn eller alkohol.'],
+ load:['Mycket träning i kroppen','Lägg in en eller två lättare dagar. Ät tillräckligt – för lite mat är en vanlig orsak till dålig återhämtning, särskilt med fyra olika träningsformer.'],
+ streak:['Dags för en vilodag','Muskler, senor och nervsystem bygger upp sig när du vilar, inte när du tränar. En helt lätt dag nu gör nästa hårda pass bättre.'],
+ sore:['Träningsvärk','15–20 minuter lätt rörelse (promenad, cykel, lugn simning) ökar blodflödet. Ät protein, ungefär 20–40 g per måltid. Foam roller och stretching kan kännas skönt.'],
+ stress:['Hög stress','Prova långsam andning: andas in 4 sekunder, ut 6 sekunder, i 5 minuter. En promenad ute hjälper också. Stress från jobb eller skola tar av samma återhämtning som träningen.'],
+ hard:['Efter hårt pass','Ät en måltid med både kolhydrater och protein inom ett par timmar efter passet, till exempel kyckling och ris eller kvarg och banan. Fyll på med vatten.'],
+ mt:['Efter Muay Thai','Kolla smalben och fötter efter blåmärken eller ömhet. Rörlighet för höfter och bröstrygg i 10 minuter. Har du kört mycket clinch: lätt nackrörlighet.'],
+ tomorrow:['Hårt pass imorgon','Ät ordentligt med kolhydrater ikväll, till exempel pasta, ris eller potatis, och kom i säng i tid så är du laddad.'],
+ good:['Du är i bra läge','Behåll det som fungerar: 7–9 timmars sömn, protein i varje måltid och minst en vilodag i veckan.']};
+function tips(date,r){
+ const c=r.ci||{},M=r.M,k=[];
+ if(M.rhr>=5)k.push('rhr');
+ if(M.sleep<0||c.sq&&c.sq<=2)k.push('sleep');
+ if(M.hrv<.95)k.push('hrv');
+ if(M.form<-.1||M.acwr>1.3)k.push('load');
+ if(M.streak)k.push('streak');
+ if(c.so>=4)k.push('sore');
+ if(c.st>=4)k.push('stress');
+ const y=Object.values(S.logs).filter(l=>l.date===add(date,-1)||l.date===date);
+ if(y.some(l=>l.sport==='mt'))k.push('mt');
+ if(M.hardY||y.some(l=>l.date===date&&(l.rpe>=8||l.tl>=100)))k.push('hard');
+ if(plan().some(p=>p.day===dow(add(date,1))&&p.int==3))k.push('tomorrow');
+ if(!k.length)k.push('good');
+ return k.slice(0,4).map(x=>TIP[x]);
+}
+const GUIDE=[
+ ['Sömn','Den viktigaste återhämtningen. Sikta på 7–9 timmar och ungefär samma tider varje dag, även helger. Mörkt, svalt och tyst sovrum. Koffein efter kl 14 och alkohol försämrar sömnen även om du somnar.'],
+ ['Mat','Protein i varje måltid, totalt ungefär 1,6 g per kilo kroppsvikt och dag. Kolhydrater är bränslet för hårda pass – ät mer dagar du tränar hårt. Ät inte för lite: det är vanligt att återhämtningen sviktar av ren energibrist.'],
+ ['Vätska','Drick så att urinen är ljusgul. Efter svettiga pass som Muay Thai: drick extra och få i dig lite salt.'],
+ ['Lätta dagar','Lätta dagar ska vara lätta på riktigt: du ska kunna prata hela tiden. Det är när de lätta dagarna blir för hårda som de hårda dagarna blir dåliga.'],
+ ['Planering','Lägg hårda pass med minst en lättare dag emellan. Löpintervaller dagen efter sparring brukar inte bli bra. En vecka med mindre träning var 4:e–6:e vecka hjälper kroppen att komma ikapp.'],
+ ['Stress och vardag','Jobb, skola och dålig sömn tar av samma återhämtning som träningen. Hård period i livet? Dra ner på intensiteten, inte nödvändigtvis på antalet pass.']];
 function advice(s,lv){
  if(lv==='go')return s.int==3?'Bra dag för kvalitet – kör passet fullt ut.':'Kör passet som planerat.';
  if(lv==='easy')return s.int==1?'Kör, men håll det verkligen lätt.':SWAP[s.sport]||SWAP.annat;
@@ -239,11 +315,14 @@ function vToday(){
  <ul>${r.R.slice(0,6).map(x=>`<li><span>${sign[x[0]]}</span>${esc(x[1])}</li>`).join('')}</ul>
  <div class="row"><button data-a="ci">${r.ci&&(r.ci.sq||r.ci.en)?'Ändra check-in':'Gör morgonens check-in'}</button>${CFG.key?`<button class="ghost" data-a="sync">${syncing?'Hämtar…':'Hämta från Garmin'}</button>`:''}</div>${CFG.key&&CFG.last?`<div class="small" style="margin-top:10px;opacity:.85">Garmin hämtat ${esc(ago(CFG.last))}</div>`:''}</div></div></section>
  <section class="band"><div class="wrap">
- <h2>Dagens pass</h2><div class="cards">
+ <h2>Kroppen idag</h2>${body(t,r)}
+ <h2 class="sec">Dagens pass</h2><div class="cards">
  ${ses.length?ses.map(s=>card(s,r.lv,t)).join(''):`<div class="card"><h3>Vilodag enligt schemat</h3><div class="adv">${r.lv==='go'?'Du känner dig pigg – men vilan är en del av träningen. Promenad eller rörlighet går bra.':'Bra att det är vila idag. Sov gott och ät ordentligt.'}</div></div>`}
  ${extra.map(l=>`<div class="card"><div class="top"><i class="dot" style="background:${SP[l.sport]?.c||'#888'}"></i><h3>${esc(SP[l.sport]?.n||'Pass')}</h3><span class="tag">${esc(l.min)} min · RPE ${esc(l.rpe)}</span></div><div class="done">✓ Loggat extrapass</div></div>`).join('')}
  </div>
  <div class="row" style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap"><button data-a="log">Logga annat pass</button>${plan().length?'':'<button class="pri" data-a="go" data-h="vecka">Lägg in ditt veckoschema</button>'}</div>
+ <div class="sec"><h2>Återhämtning idag</h2><div class="tips">${tips(t,r).map(([h,d])=>`<div><h3>${esc(h)}</h3><p>${esc(d)}</p></div>`).join('')}</div>
+ <details class="guide"><summary>Så återhämtar du dig bättre – grunderna</summary>${GUIDE.map(([h,d])=>`<h3>${esc(h)}</h3><p>${esc(d)}</p>`).join('')}</details></div>
  <div class="sec"><h2>Imorgon · ${esc(DAYS[dow(tm)])}</h2>
  <p class="mut" style="margin:0">${tses.length?tses.map(s=>esc(SP[s.sport]?.n)+' ('+INT[s.int].n.toLowerCase()+', '+esc(s.min)+' min)').join(', '):'Vilodag'}${tses.some(s=>s.int==3)&&r.lv!=='go'?' – prioritera sömnen ikväll så du är redo.':''}</p></div>
  </div></section>`;
@@ -299,10 +378,10 @@ function vLog(){
  return `<section class="band"><div class="wrap">
  <div class="wkhead"><h2>Senaste 14 dagarna</h2><button class="pri" data-a="log">Logga pass</button></div>
  <div class="spark" aria-label="Belastning per dag">${ld.map(x=>`<div class="${x?'':'z'}" style="height:${x?Math.max(4,x/mx*100):2}%"></div>`).join('')}</div>
- <div class="lbl">${days.map(d=>{const c=S.checkins[d];const r=c?ready(d):null;return `<span>${parse(d).getDate()}${r?`<b style="background:${col[r.lv]}">${r.sc}</b>`:''}</span>`}).join('')}</div>
- <p class="mut small">Staplar = belastning (minuter × RPE). Siffrorna under är din formpoäng de dagar du gjort check-in.</p>
+ <div class="lbl">${days.map(d=>{const c=S.checkins[d];let r=c?ready(d):null;if(r&&!r.has)r=null;return `<span>${parse(d).getDate()}${r?`<b style="background:${col[r.lv]}">${r.sc}</b>`:''}</span>`}).join('')}</div>
+ <p class="mut small">Staplar = belastning (klockans träningsbelastning, eller minuter × RPE för pass utan pulsdata). Siffrorna under är din formpoäng de dagar du gjort check-in.</p>
  <div class="sec"><h2>Check-ins</h2>${cis.length?`<div class="scroll"><table class="stack"><thead><tr><th>Datum</th><th>Sömn</th><th>HRV</th><th>Vilopuls</th><th>Form</th></tr></thead><tbody>${cis.map(c=>{const r=ready(c.date);return `<tr><td>${esc(short(c.date))}</td><td>${c.sh?esc(sv(c.sh))+' h':'–'}</td><td>${c.hrv?esc(c.hrv)+' ms':'–'}</td><td>${c.rhr?esc(c.rhr):'–'}</td><td style="font-weight:700;color:${col[r.lv]}">${r.sc}</td></tr>`}).join('')}</tbody></table></div>`:'<p class="mut">Inga check-ins än. Gör en på morgonen under fliken Idag.</p>'}</div>
- <div class="sec"><h2>Genomförda pass</h2>${L.length?`<div class="cards">${L.map(l=>`<div class="card" style="grid-template-columns:minmax(0,1fr) auto;align-items:center"><div><div class="top"><i class="dot" style="background:${SP[l.sport]?.c||'#888'}"></i><b>${esc(SP[l.sport]?.n||'Pass')}</b><span class="mut small">${esc(short(l.date))}</span></div><div class="mut small">${esc(l.min)} min · RPE ${esc(l.rpe)}${l.est?' (uppskattad)':''}${l.src==='garmin'?' · Garmin':''} · belastning ${(+l.min||0)*(+l.rpe||0)}${l.note?' · '+esc(l.note):''}</div></div><button class="x" data-a="dell" data-id="${esc(l.id)}" aria-label="Ta bort pass">Ta bort</button></div>`).join('')}</div>`:'<p class="mut">Inga loggade pass än. Tryck på "Klart – logga passet" efter träningen.</p>'}</div>
+ <div class="sec"><h2>Genomförda pass</h2>${L.length?`<div class="cards">${L.map(l=>`<div class="card" style="grid-template-columns:minmax(0,1fr) auto;align-items:center"><div><div class="top"><i class="dot" style="background:${SP[l.sport]?.c||'#888'}"></i><b>${esc(SP[l.sport]?.n||'Pass')}</b><span class="mut small">${esc(short(l.date))}</span></div><div class="mut small">${esc(l.min)} min · RPE ${esc(l.rpe)}${l.est?' (uppskattad)':''}${l.src==='garmin'?' · Garmin':''} · belastning ${l.tl>0?esc(l.tl)+' (klockan)':(+l.min||0)*(+l.rpe||0)}${l.note?' · '+esc(l.note):''}</div></div><button class="x" data-a="dell" data-id="${esc(l.id)}" aria-label="Ta bort pass">Ta bort</button></div>`).join('')}</div>`:'<p class="mut">Inga loggade pass än. Tryck på "Klart – logga passet" efter träningen.</p>'}</div>
  </div></section>`;
 }
 
@@ -425,19 +504,23 @@ async function sync(manual){
   for(const x of Array.isArray(w)?w:[]){
    const d=String(x.id||'');if(!/^\d{4}-\d{2}-\d{2}$/.test(d))continue;
    const sh=x.sleepSecs>0?Math.round(x.sleepSecs/900)/4:0,hrv=x.hrv>0?Math.round(x.hrv):0,rhr=x.restingHR>0?Math.round(x.restingHR):0;
-   if(!sh&&!hrv&&!rhr)continue;
+   const ss=x.sleepScore>0?Math.round(x.sleepScore):0,ctl=x.ctl>0?Math.round(x.ctl*10)/10:0,atl=x.atl>=0&&x.ctl>0?Math.round(x.atl*10)/10:0;
+   if(!sh&&!hrv&&!rhr&&!ss&&!ctl)continue;
    const c=ci[d]||{date:d},n={...c,date:d,g:1};
+   if(ss)n.ss=ss;if(ctl){n.ctl=ctl;n.atl=atl}
    if(sh&&!c.sh)n.sh=sh;if(hrv&&!c.hrv)n.hrv=hrv;if(rhr&&!c.rhr)n.rhr=rhr;
    if(JSON.stringify(n)!==JSON.stringify(c)){ci[d]=n;nw++}
   }
   for(const a of Array.isArray(acts)?acts:[]){
    if(!a||!a.id||!a.start_date_local)continue;
-   const id='g'+String(a.id).replace(/[^\w-]/g,'');if(lg[id]||skip.has(id))continue;
+   const id='g'+String(a.id).replace(/[^\w-]/g,''),tl=a.icu_training_load>0?Math.round(a.icu_training_load):0;
+   if(lg[id]&&tl&&lg[id].tl!==tl){lg[id]={...lg[id],tl};na++}
+   if(lg[id]||skip.has(id))continue;
    const d=String(a.start_date_local).slice(0,10),sp=sportOf(a),min=Math.round((a.moving_time||a.elapsed_time||0)/60);
    if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||min<5)continue;
    if(Object.values(lg).some(l=>l.date===d&&l.sport===sp&&l.src!=='garmin'))continue;
    const[rpe,est]=rpeOf(a,min);
-   lg[id]={id,date:d,sport:sp,min,rpe,est,src:'garmin',note:String(a.name||'').slice(0,80),at:Date.now()};na++;
+   lg[id]={id,date:d,sport:sp,min,rpe,est,tl,src:'garmin',note:String(a.name||'').slice(0,80),at:Date.now()};na++;
   }
   S.checkins=ci;S.logs=lg;LM=null;saveLocal();
   CFG.last=Date.now();CFG.err='';saveCfg();
