@@ -141,6 +141,14 @@ ol.steps{padding-left:22px;margin:0;display:grid;gap:6px}
 .guide{margin-top:14px;border-top:1px solid var(--line);padding-top:6px}
 .guide summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
 .guide h3{margin-top:16px}
+.pair{display:inline-flex;gap:6px;align-items:center}
+.pair.miss .chip{opacity:.6}
+.no{font-size:13px;color:var(--rest);font-weight:600}
+.ck{display:inline-flex;align-items:center;gap:10px;background:none;padding:0;min-width:44px;justify-content:center}
+.ck i{width:30px;height:30px;border-radius:8px;border:2px solid var(--mut);display:grid;place-items:center;font-style:normal;font-weight:700;font-size:18px;flex:none}
+.ck.on i{background:var(--go);border-color:var(--go);color:#fff}
+.ck.big{background:var(--bg);padding:0 16px 0 8px;border-radius:12px}
+.ck.big.on{color:var(--go)}
 footer{padding:28px 0 40px;font-size:14px;color:var(--mut)}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;display:none;z-index:20}
 @media(prefers-reduced-motion:no-preference){.dial circle{transition:stroke-dasharray .6s}}
@@ -203,6 +211,16 @@ const load=d=>lm()[d]?.load||0;
 const maxR=d=>lm()[d]?.max||0;
 const hardDay=d=>maxR(d)>=8||(lm()[d]?.tl||0)>=100;
 const logged=(d,sp)=>Object.values(S.logs).some(l=>l.date===d&&l.sport===sp);
+const ckId=(p,d)=>'c'+p.id+'_'+d;
+const isDone=(p,d)=>!!S.logs[ckId(p,d)]||Object.values(S.logs).some(l=>l.date===d&&l.sport===p.sport);
+function toggle(pid,d){
+ const p=S.plan[pid];if(!p||d>today())return;const id=ckId(p,d);
+ if(S.logs[id]){del('logs',id);return}
+ const other=Object.values(S.logs).find(l=>l.date===d&&l.sport===p.sport);
+ if(other){toast(other.src==='garmin'?'Passet är redan hämtat från Garmin':'Passet är redan loggat – ta bort det under Logg om det blev fel');return}
+ put('logs',id,{id,date:d,sport:p.sport,min:p.min,rpe:INT[p.int].r,note:p.note||'',src:'check',plan:p.id,at:Date.now()});
+}
+const ckBtn=(p,d,big)=>{const on=isDone(p,d);return `<button class="ck${on?' on':''}${big?' big':''}" data-a="tog" data-id="${esc(p.id)}" data-d="${d}" aria-pressed="${on}" aria-label="${on?'Genomfört':'Markera som genomfört'}: ${esc(SP[p.sport]?.n)}"><i>${on?'✓':''}</i>${big?(on?'Genomfört':'Bocka i när du har kört passet'):''}</button>`};
 const hist=(date,k)=>{const a=[];for(let i=1;i<=28;i++){const c=S.checkins[add(date,-i)];if(c&&c[k]>0)a.push(+c[k])}return a};
 const sd=a=>{const m=mean(a);return Math.sqrt(mean(a.map(x=>(x-m)**2)))};
 
@@ -328,11 +346,10 @@ function vToday(){
  </div></section>`;
 }
 function card(s,lv,d){
- const done=logged(d,s.sport);
  return `<div class="card"><div class="top"><i class="dot" style="background:${SP[s.sport]?.c}"></i><h3>${esc(SP[s.sport]?.n)}</h3><span class="tag">${INT[s.int].n} · ${esc(s.min)} min</span></div>
  ${s.note?`<div class="mut">${esc(s.note)}</div>`:''}
  <div class="adv"><b style="color:${lv==='easy'?'inherit':`var(--${lv})`}">${LV[lv].w}${lv==='easy'?' ●':''}</b>${advice(s,lv)}</div>
- <div class="row">${done?'<span class="done">✓ Loggat</span>':`<button class="pri" data-a="log" data-p="${esc(s.id)}">Klart – logga passet</button>`}</div></div>`;
+ <div class="row">${ckBtn(s,d,true)}</div></div>`;
 }
 
 let wk=0;
@@ -362,10 +379,10 @@ function vWeek(){
  <ul class="warn">${W.length?W.map(w=>`<li>${esc(w)}</li>`).join(''):'<li class="ok">Veckan ser balanserad ut: vilodag finns och de hårda passen är utspridda.</li>'}</ul>
  <div class="days">${[0,1,2,3,4,5,6].map(d=>{const date=add(mon,d),ses=P.filter(p=>p.day===d);
   return `<div class="day${date===t?' now':''}"><div class="dn">${DAYS[d].slice(0,3)}<small>${parse(date).getDate()}/${parse(date).getMonth()+1}</small></div>
-  <div><div class="chips">${ses.length?ses.map(s=>`<button class="chip${s.int==3?' hard':''}" data-a="edp" data-id="${esc(s.id)}"><i class="dot" style="background:${SP[s.sport]?.c}"></i>${esc(SP[s.sport]?.n)} <em>${INT[s.int].n.toLowerCase()} · ${esc(s.min)} min${s.note?' · '+esc(s.note):''}</em>${logged(date,s.sport)?' <span class="done">✓</span>':''}</button>`).join(''):'<span class="vila">Vila</span>'}
+  <div><div class="chips">${ses.length?ses.map(s=>`<span class="pair${date<t&&!isDone(s,date)?' miss':''}">${date<=t?ckBtn(s,date):''}<button class="chip${s.int==3?' hard':''}" data-a="edp" data-id="${esc(s.id)}"><i class="dot" style="background:${SP[s.sport]?.c}"></i>${esc(SP[s.sport]?.n)} <em>${INT[s.int].n.toLowerCase()} · ${esc(s.min)} min${s.note?' · '+esc(s.note):''}</em>${date<t&&!isDone(s,date)?' <span class="no">ej gjort</span>':''}</button></span>`).join(''):'<span class="vila">Vila</span>'}
   <button class="add" data-a="addp" data-day="${d}" aria-label="Lägg till pass på ${DAYS[d]}">+ Pass</button></div>
   ${pl[d]?`<div class="bar" title="Planerad belastning"><i style="width:${(pl[d]/mx*100).toFixed(0)}%"></i></div>`:''}</div></div>`}).join('')}</div>
- <p class="mut small">Röd ram = hårt pass. Stapeln visar dagens planerade belastning (minuter × ansträngning). ✓ = loggat.</p>
+ <p class="mut small">Bocka i rutan när du har kört passet. Pass från Garmin bockas i automatiskt. Röd ram = hårt pass. Stapeln visar dagens planerade belastning. Pass som inte är avbockade när dagen är slut markeras som ej gjorda.</p>
  </div></section>`;
 }
 
@@ -381,7 +398,7 @@ function vLog(){
  <div class="lbl">${days.map(d=>{const c=S.checkins[d];let r=c?ready(d):null;if(r&&!r.has)r=null;return `<span>${parse(d).getDate()}${r?`<b style="background:${col[r.lv]}">${r.sc}</b>`:''}</span>`}).join('')}</div>
  <p class="mut small">Staplar = belastning (klockans träningsbelastning, eller minuter × RPE för pass utan pulsdata). Siffrorna under är din formpoäng de dagar du gjort check-in.</p>
  <div class="sec"><h2>Check-ins</h2>${cis.length?`<div class="scroll"><table class="stack"><thead><tr><th>Datum</th><th>Sömn</th><th>HRV</th><th>Vilopuls</th><th>Form</th></tr></thead><tbody>${cis.map(c=>{const r=ready(c.date);return `<tr><td>${esc(short(c.date))}</td><td>${c.sh?esc(sv(c.sh))+' h':'–'}</td><td>${c.hrv?esc(c.hrv)+' ms':'–'}</td><td>${c.rhr?esc(c.rhr):'–'}</td><td style="font-weight:700;color:${col[r.lv]}">${r.sc}</td></tr>`}).join('')}</tbody></table></div>`:'<p class="mut">Inga check-ins än. Gör en på morgonen under fliken Idag.</p>'}</div>
- <div class="sec"><h2>Genomförda pass</h2>${L.length?`<div class="cards">${L.map(l=>`<div class="card" style="grid-template-columns:minmax(0,1fr) auto;align-items:center"><div><div class="top"><i class="dot" style="background:${SP[l.sport]?.c||'#888'}"></i><b>${esc(SP[l.sport]?.n||'Pass')}</b><span class="mut small">${esc(short(l.date))}</span></div><div class="mut small">${esc(l.min)} min · RPE ${esc(l.rpe)}${l.est?' (uppskattad)':''}${l.src==='garmin'?' · Garmin':''} · belastning ${l.tl>0?esc(l.tl)+' (klockan)':(+l.min||0)*(+l.rpe||0)}${l.note?' · '+esc(l.note):''}</div></div><button class="x" data-a="dell" data-id="${esc(l.id)}" aria-label="Ta bort pass">Ta bort</button></div>`).join('')}</div>`:'<p class="mut">Inga loggade pass än. Tryck på "Klart – logga passet" efter träningen.</p>'}</div>
+ <div class="sec"><h2>Genomförda pass</h2>${L.length?`<div class="cards">${L.map(l=>`<div class="card" style="grid-template-columns:minmax(0,1fr) auto;align-items:center"><div><div class="top"><i class="dot" style="background:${SP[l.sport]?.c||'#888'}"></i><b>${esc(SP[l.sport]?.n||'Pass')}</b><span class="mut small">${esc(short(l.date))}</span></div><div class="mut small">${esc(l.min)} min · RPE ${esc(l.rpe)}${l.est?' (uppskattad)':''}${l.src==='garmin'?' · Garmin':l.src==='check'?' · avbockat':''} · belastning ${l.tl>0?esc(l.tl)+' (klockan)':(+l.min||0)*(+l.rpe||0)}${l.note?' · '+esc(l.note):''}</div></div><button class="x" data-a="dell" data-id="${esc(l.id)}" aria-label="Ta bort pass">Ta bort</button></div>`).join('')}</div>`:'<p class="mut">Inga loggade pass än. Tryck på "Klart – logga passet" efter träningen.</p>'}</div>
  </div></section>`;
 }
 
@@ -461,6 +478,7 @@ document.addEventListener('click',e=>{
  else if(a==='wk'){wk=b.dataset.d==='0'?0:wk+(+b.dataset.d);render()}
  else if(a==='go')location.hash=b.dataset.h;
  else if(a==='sync')sync(true);
+ else if(a==='tog')toggle(b.dataset.id,b.dataset.d);
  else if(a==='savekey')saveKey();
  else if(a==='rmkey'){CFG={};saveCfg();render()}
  else if(a==='export')exportData();
@@ -518,7 +536,8 @@ async function sync(manual){
    if(lg[id]||skip.has(id))continue;
    const d=String(a.start_date_local).slice(0,10),sp=sportOf(a),min=Math.round((a.moving_time||a.elapsed_time||0)/60);
    if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||min<5)continue;
-   if(Object.values(lg).some(l=>l.date===d&&l.sport===sp&&l.src!=='garmin'))continue;
+   if(Object.values(lg).some(l=>l.date===d&&l.sport===sp&&!l.src))continue;
+   for(const k in lg)if(lg[k].src==='check'&&lg[k].date===d&&lg[k].sport===sp)delete lg[k];
    const[rpe,est]=rpeOf(a,min);
    lg[id]={id,date:d,sport:sp,min,rpe,est,tl,src:'garmin',note:String(a.name||'').slice(0,80),at:Date.now()};na++;
   }
