@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Formkoll</title>
+<meta name="description" content="Träningsschema, morgon-check-in och dagligt råd om återhämtning, med data från Garmin via Intervals.icu.">
+<meta name="theme-color" content="#111214">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Formkoll">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121314);--ink:light-dark(#111214,#f1f1f1);--mut:light-dark(#5c6066,#a3a7ad);--line:light-dark(#e3e4e6,#2b2d30);--card:light-dark(#f4f4f5,#1c1d20);--red:#c8102e;--go:#157a40;--easy:#f2b705;--rest:#c8102e;--blue:#1f5fd6}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;min-height:100%}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;line-height:1.05;margin:0}
+h2{font-size:28px;margin-bottom:14px}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer;border:0;border-radius:10px;min-height:44px;padding:0 16px;background:var(--card);font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,label:focus-within{outline:3px solid var(--blue);outline-offset:2px}
+.pri{background:var(--ink);color:var(--bg)}
+.wrap{max-width:900px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.band{padding-block:28px}
+.mut{color:var(--mut)}
+.small{font-size:14px}
+
+/* top bar */
+header{position:sticky;top:0;z-index:5;background:#111214;color:#fff;padding-top:env(safe-area-inset-top,0px)}
+header .wrap{display:flex;align-items:center;gap:12px;min-height:60px;flex-wrap:wrap}
+.logo{font:700 26px/1 "Barlow Condensed",sans-serif;display:flex;align-items:center;gap:8px;margin-right:auto}
+.logo i{width:14px;height:14px;border-radius:50%;background:var(--red);display:block}
+nav{display:flex;gap:4px}
+nav a{color:#fff;text-decoration:none;padding:10px 12px;border-radius:999px;font-weight:600;min-height:44px;display:flex;align-items:center}
+nav a[aria-current]{background:#fff;color:#111214}
+
+/* hero */
+.hero{color:#fff;background:var(--go)}
+.hero.easy{background:var(--easy);color:#1a1400}
+.hero.rest{background:var(--rest)}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:28px;align-items:center;padding-block:32px}
+.dial{width:100%;max-width:220px;aspect-ratio:1;position:relative}
+.dial svg{width:100%;height:100%;transform:rotate(-90deg)}
+.dial b{position:absolute;inset:0;display:grid;place-items:center;text-align:center;font:700 72px/1 "Barlow Condensed",sans-serif}
+.dial b small{display:block;font:600 15px/1.2 Barlow,sans-serif;opacity:.85}
+.hero h1{font-size:clamp(38px,6vw,52px);margin:4px 0 14px}
+.hero ul{list-style:none;padding:0;margin:0 0 18px;display:grid;gap:4px}
+.hero li{display:flex;gap:8px;align-items:baseline}
+.hero li span{font-weight:700;width:14px;flex:none;text-align:center}
+.hero button{background:rgba(255,255,255,.95);color:#111214}
+.hero.easy button{background:#1a1400;color:#fff}
+@media(max-width:560px){.hero .wrap{grid-template-columns:1fr;justify-items:start;gap:16px;padding-block:24px}.dial{max-width:160px}.dial b{font-size:56px}}
+
+/* session cards */
+.cards{display:grid;gap:12px}
+.card{background:var(--card);border-radius:14px;padding:16px;display:grid;gap:8px}
+.card .top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.card h3{font-size:24px}
+.dot{width:12px;height:12px;border-radius:50%;flex:none;display:inline-block}
+.tag{font-size:14px;font-weight:600;padding:2px 10px;border-radius:999px;background:var(--bg)}
+.adv{font-weight:500}
+.adv b{display:block;font-size:14px;text-transform:none}
+.card .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.done{color:var(--go);font-weight:700}
+.empty{border:2px dashed var(--line);border-radius:14px;padding:24px;display:grid;gap:12px;justify-items:start}
+
+/* week */
+.wkhead{display:flex;align-items:center;gap:8px;margin-bottom:16px;flex-wrap:wrap}
+.wkhead h2{margin:0 auto 0 0}
+.warn{list-style:none;padding:0;margin:0 0 18px;display:grid;gap:8px}
+.warn li{padding:10px 14px;border-radius:10px;background:color-mix(in srgb,var(--easy) 22%,var(--bg))}
+.warn li.ok{background:color-mix(in srgb,var(--go) 16%,var(--bg))}
+.days{display:grid;border-top:1px solid var(--line)}
+.day{display:grid;grid-template-columns:76px minmax(0,1fr);gap:12px;padding:12px 0;border-bottom:1px solid var(--line);align-items:start}
+.day.now .dn{color:var(--red)}
+.dn{font:700 22px/1 "Barlow Condensed",sans-serif}
+.dn small{display:block;font:500 14px/1.4 Barlow,sans-serif;color:var(--mut)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{display:inline-flex;align-items:center;gap:8px;background:var(--card);padding:6px 12px;border-radius:10px;text-align:left;font-weight:500;min-height:44px}
+.chip em{font-style:normal;color:var(--mut);font-size:14px}
+.chip.hard{box-shadow:inset 0 0 0 2px var(--red)}
+.add{background:none;border:1px dashed var(--line);color:var(--mut);padding:0 14px}
+.bar{height:6px;border-radius:3px;background:var(--line);margin-top:8px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ink);opacity:.55}
+.vila{color:var(--mut);font-weight:500;padding:10px 0}
+
+/* log */
+.spark{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:4px;align-items:end;height:150px;margin-bottom:6px}
+.spark div{background:var(--blue);border-radius:4px 4px 0 0;min-height:2px}
+.spark div.z{background:var(--line)}
+.lbl{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:4px;text-align:center;font-size:13px;color:var(--mut)}
+.lbl b{display:block;font-size:13px;border-radius:4px;color:#fff;margin-top:4px}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line)}
+th{font-size:14px;color:var(--mut);font-weight:600}
+.x{background:none;min-height:44px;padding:0 10px;color:var(--mut)}
+.sec{margin-top:36px}
+
+/* dialog */
+dialog{border:0;border-radius:18px;padding:0;width:min(520px,calc(100vw - 24px));max-height:calc(100% - 24px);background:var(--bg);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+dialog form{padding:20px;display:grid;gap:16px}
+dialog h2{margin:0}
+.f{display:grid;gap:6px}
+.f>span{font-weight:600}
+.f input:not([type=radio]):not([type=range]),.f select,.f textarea{width:100%;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card)}
+.two{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px}
+.seg label{position:relative;display:grid;place-items:center;min-height:44px;border-radius:10px;background:var(--card);font-weight:600;cursor:pointer}
+.seg input{position:absolute;opacity:0;inset:0;cursor:pointer}
+.seg label:has(input:checked){background:var(--ink);color:var(--bg)}
+.ends{display:flex;justify-content:space-between;font-size:13px;color:var(--mut)}
+.acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.acts .del{margin-right:auto;color:var(--red);background:none}
+input[type=range]{width:100%;accent-color:var(--red);min-height:44px}
+.hint{font-size:14px;color:var(--mut);background:var(--card);padding:10px 12px;border-radius:10px;margin:0}
+.set{display:grid;gap:14px;max-width:560px}
+.set input{width:100%;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card)}
+.stat{padding:12px 14px;border-radius:10px;background:var(--card)}
+.stat.ok{background:color-mix(in srgb,var(--go) 16%,var(--bg))}.stat.err{background:color-mix(in srgb,var(--rest) 16%,var(--bg))}
+ol.steps{padding-left:22px;margin:0;display:grid;gap:6px}
+.hero .row{display:flex;gap:8px;flex-wrap:wrap}
+.hero .ghost{background:transparent;color:inherit;box-shadow:inset 0 0 0 2px currentColor}
+footer{padding:28px 0 40px;font-size:14px;color:var(--mut)}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;display:none;z-index:20}
+@media(prefers-reduced-motion:no-preference){.dial circle{transition:stroke-dasharray .6s}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><div class="logo"><i></i>Formkoll</div>
+<nav><a href="#idag" id="t-idag">Idag</a><a href="#vecka" id="t-vecka">Vecka</a><a href="#logg" id="t-logg">Logg</a><a href="#garmin" id="t-garmin">Garmin</a></nav></div></header>
+<main id="view"><div class="wrap band">Laddar…</div></main>
+<footer><div class="wrap" id="foot">Sparas i den här webbläsaren.</div></footer>
+<dialog id="dlg"><form id="frm"></form></dialog>
+<div id="toast" role="status"></div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const add=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return ymd(d)};
+const today=()=>ymd(new Date());
+const dow=s=>(parse(s).getDay()+6)%7;
+const sv=x=>String(x).replace('.',',');
+const mean=a=>a.reduce((x,y)=>x+y,0)/a.length;
+const DAYS=['Måndag','Tisdag','Onsdag','Torsdag','Fredag','Lördag','Söndag'];
+const MON=['januari','februari','mars','april','maj','juni','juli','augusti','september','oktober','november','december'];
+const short=s=>{const d=parse(s);return DAYS[dow(s)].slice(0,3)+' '+d.getDate()+'/'+(d.getMonth()+1)};
+const long=s=>{const d=parse(s);return DAYS[dow(s)]+' '+d.getDate()+' '+MON[d.getMonth()]};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const isoWeek=d=>{const t=new Date(d.getFullYear(),d.getMonth(),d.getDate()+3-((d.getDay()+6)%7));const w1=new Date(t.getFullYear(),0,4);return 1+Math.round(((t-w1)/864e5-3+((w1.getDay()+6)%7))/7)};
+
+const SP={lop:{n:'Löpning',c:'#1f5fd6'},gym:{n:'Gym',c:'#7a7f87'},mt:{n:'Muay Thai',c:'#c8102e'},sim:{n:'Simning',c:'#0e8fa3'},annat:{n:'Annat',c:'#d9730d'}};
+const INT={1:{n:'Lätt',r:3},2:{n:'Medel',r:5},3:{n:'Hård',r:8}};
+const LV={go:{t:'Kör som planerat',w:'Kör'},easy:{t:'Ta det lugnare idag',w:'Lugnare'},rest:{t:'Vila eller återhämtning',w:'Vila'}};
+const SWAP={
+ lop:'Byt till 30–40 min lugn löpning i zon 2 – du ska kunna prata hela tiden.',
+ gym:'Samma övningar men 1–2 set färre och ca 20 % lägre vikt. Inga maxlyft.',
+ mt:'Teknik, skuggboxning och lätt mittsträning. Hoppa över sparring och hård clinch.',
+ sim:'Lugn tekniksimning 20–30 min – simning funkar ofta bra som återhämtning.',
+ annat:'Korta passet och halvera intensiteten.'};
+const RESTTXT='Stryk passet idag. Ta en promenad på 20–30 min och kör 10–15 min rörlighet.';
+
+/* ---------- data ---------- */
+const KEY='formkoll.v1';
+let S={plan:{},checkins:{},logs:{}};
+try{const o=JSON.parse(localStorage.getItem(KEY)||'null');if(o)S=Object.assign(S,o)}catch(e){}
+let LM=null;
+const CFG_KEY='formkoll.cfg';
+let CFG={};try{CFG=JSON.parse(localStorage.getItem(CFG_KEY)||'{}')||{}}catch(e){}
+const saveCfg=()=>{try{localStorage.setItem(CFG_KEY,JSON.stringify(CFG))}catch(e){}};
+const saveLocal=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const toast=t=>{const el=$('#toast');el.textContent=t;el.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>el.style.display='none',3500)};
+function put(col,id,obj){S[col]={...S[col],[id]:obj};LM=null;saveLocal();render()}
+function del(col,id){const o={...S[col]};delete o[id];S[col]=o;LM=null;saveLocal();render()}
+
+const plan=()=>Object.values(S.plan).sort((a,b)=>a.day-b.day||(a.at||0)-(b.at||0));
+const logs=()=>Object.values(S.logs).sort((a,b)=>b.date.localeCompare(a.date)||(b.at||0)-(a.at||0));
+function lm(){if(!LM){LM={};for(const l of Object.values(S.logs)){const x=LM[l.date]||(LM[l.date]={load:0,max:0});x.load+=(+l.min||0)*(+l.rpe||0);x.max=Math.max(x.max,+l.rpe||0)}}return LM}
+const load=d=>lm()[d]?.load||0;
+const maxR=d=>lm()[d]?.max||0;
+const logged=(d,sp)=>Object.values(S.logs).some(l=>l.date===d&&l.sport===sp);
+
+/* ---------- readiness ---------- */
+function ready(date){
+ const R=[],ci=S.checkins[date];let sc;
+ if(ci){
+  const v=[ci.sq,ci.en,ci.so?6-ci.so:0,ci.st?6-ci.st:0].filter(x=>x>0);
+  const avg=v.length?mean(v):3;
+  sc=v.length?30+(avg-1)/4*70:65;
+  if(!v.length)R.push([0,'Fyll i hur du mår för ett säkrare råd']);
+  if(ci.so>=4)R.push([-1,'Mycket träningsvärk']);
+  if(ci.en&&ci.en<=2)R.push([-1,'Låg energi']);
+  if(ci.st>=4)R.push([-1,'Hög stress']);
+  if(ci.sq&&ci.sq<=2)R.push([-1,'Dålig sömnkvalitet']);
+  if(v.length&&avg>=4)R.push([1,'Du känner dig pigg']);
+  if(ci.sh>0){if(ci.sh<6){sc-=12;R.push([-1,'Bara '+sv(ci.sh)+' h sömn'])}else if(ci.sh<7){sc-=5;R.push([-1,sv(ci.sh)+' h sömn – lite kort'])}else if(ci.sh>=8){sc+=4;R.push([1,sv(ci.sh)+' h sömn'])}}
+  const prev=[1,2,3,4,5,6,7].map(i=>S.checkins[add(date,-i)]).filter(Boolean);
+  const hv=prev.map(c=>+c.hrv).filter(x=>x>0);
+  if(ci.hrv>0&&hv.length>=3){const r=ci.hrv/mean(hv);if(r<.9){sc-=15;R.push([-1,'HRV '+Math.round((1-r)*100)+' % under ditt snitt'])}else if(r<.95){sc-=7;R.push([-1,'HRV lite under ditt snitt'])}else if(r>1.05){sc+=4;R.push([1,'HRV över ditt snitt'])}}
+  const rh=prev.map(c=>+c.rhr).filter(x=>x>0);
+  if(ci.rhr>0&&rh.length>=3){const d=ci.rhr-mean(rh);if(d>=5){sc-=12;R.push([-1,'Vilopulsen '+Math.round(d)+' slag över ditt snitt'])}else if(d>=3){sc-=6;R.push([-1,'Vilopulsen lite förhöjd'])}else if(d<=-2){sc+=3;R.push([1,'Låg vilopuls'])}}
+  if(ci.gr>0){sc=sc*.6+ci.gr*.4;R.push([ci.gr>=60?1:ci.gr<40?-1:0,'Garmin träningsberedskap '+ci.gr])}
+ }else{sc=65;R.push([0,'Ingen check-in – rådet bygger bara på din träning'])}
+ const dates=Object.values(S.logs).map(l=>l.date).sort();
+ if(dates.length&&dates[0]<=add(date,-14)){let a=0,c=0;for(let i=1;i<=28;i++){const x=load(add(date,-i));if(i<=7)a+=x;c+=x}c/=4;
+  if(c>0){const q=a/c;if(q>1.5){sc-=15;R.push([-1,'Senaste veckan '+q.toFixed(1).replace('.',',')+'× tyngre än ditt normala'])}else if(q>1.3){sc-=7;R.push([-1,'Belastningen har ökat snabbt'])}}}
+ if(maxR(add(date,-1))>=8){sc-=8;R.push([-1,'Hårt pass igår']);if(maxR(add(date,-2))>=8){sc-=6;R.push([-1,'Två hårda dagar i rad'])}}
+ let n=0;while(n<14&&load(add(date,-(n+1)))>0)n++;
+ if(n>=6){sc-=10;R.push([-1,n+' dagar i rad utan vila'])}
+ sc=Math.round(Math.max(0,Math.min(100,sc)));
+ return{sc,lv:sc>=70?'go':sc>=50?'easy':'rest',R,ci};
+}
+function advice(s,lv){
+ if(lv==='go')return s.int==3?'Bra dag för kvalitet – kör passet fullt ut.':'Kör passet som planerat.';
+ if(lv==='easy')return s.int==1?'Kör, men håll det verkligen lätt.':SWAP[s.sport]||SWAP.annat;
+ return s.int==1?'Om du vill: max 20–30 min mycket lätt. Annars vila.':RESTTXT;
+}
+
+/* ---------- views ---------- */
+function vToday(){
+ const t=today(),r=ready(t),lv=LV[r.lv],ses=plan().filter(p=>p.day===dow(t));
+ const C=2*Math.PI*52,dash=(r.sc/100*C).toFixed(1);
+ const sign={'1':'+','-1':'−','0':'·'};
+ const extra=Object.values(S.logs).filter(l=>l.date===t&&!ses.some(s=>s.sport===l.sport));
+ const tm=add(t,1),tses=plan().filter(p=>p.day===dow(tm));
+ return `<section class="hero ${r.lv}"><div class="wrap">
+ <div class="dial" aria-label="Formpoäng ${r.sc} av 100"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="currentColor" stroke-opacity=".22" stroke-width="10"/><circle cx="60" cy="60" r="52" fill="none" stroke="currentColor" stroke-width="10" stroke-linecap="round" stroke-dasharray="${dash} ${C.toFixed(1)}"/></svg><b><span>${r.sc}<small>av 100</small></span></b></div>
+ <div><div>${esc(long(t))}</div><h1>${lv.t}</h1>
+ <ul>${r.R.slice(0,6).map(x=>`<li><span>${sign[x[0]]}</span>${esc(x[1])}</li>`).join('')}</ul>
+ <div class="row"><button data-a="ci">${r.ci&&(r.ci.sq||r.ci.en)?'Ändra check-in':'Gör morgonens check-in'}</button>${CFG.key?`<button class="ghost" data-a="sync">${syncing?'Hämtar…':'Hämta från Garmin'}</button>`:''}</div>${CFG.key&&CFG.last?`<div class="small" style="margin-top:10px;opacity:.85">Garmin hämtat ${esc(ago(CFG.last))}</div>`:''}</div></div></section>
+ <section class="band"><div class="wrap">
+ <h2>Dagens pass</h2><div class="cards">
+ ${ses.length?ses.map(s=>card(s,r.lv,t)).join(''):`<div class="card"><h3>Vilodag enligt schemat</h3><div class="adv">${r.lv==='go'?'Du känner dig pigg – men vilan är en del av träningen. Promenad eller rörlighet går bra.':'Bra att det är vila idag. Sov gott och ät ordentligt.'}</div></div>`}
+ ${extra.map(l=>`<div class="card"><div class="top"><i class="dot" style="background:${SP[l.sport]?.c||'#888'}"></i><h3>${esc(SP[l.sport]?.n||'Pass')}</h3><span class="tag">${esc(l.min)} min · RPE ${esc(l.rpe)}</span></div><div class="done">✓ Loggat extrapass</div></div>`).join('')}
+ </div>
+ <div class="row" style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap"><button data-a="log">Logga annat pass</button>${plan().length?'':'<button class="pri" data-a="go" data-h="vecka">Lägg in ditt veckoschema</button>'}</div>
+ <div class="sec"><h2>Imorgon · ${esc(DAYS[dow(tm)])}</h2>
+ <p class="mut" style="margin:0">${tses.length?tses.map(s=>esc(SP[s.sport]?.n)+' ('+INT[s.int].n.toLowerCase()+', '+esc(s.min)+' min)').join(', '):'Vilodag'}${tses.some(s=>s.int==3)&&r.lv!=='go'?' – prioritera sömnen ikväll så du är redo.':''}</p></div>
+ </div></section>`;
+}
+function card(s,lv,d){
+ const done=logged(d,s.sport);
+ return `<div class="card"><div class="top"><i class="dot" style="background:${SP[s.sport]?.c}"></i><h3>${esc(SP[s.sport]?.n)}</h3><span class="tag">${INT[s.int].n} · ${esc(s.min)} min</span></div>
+ ${s.note?`<div class="mut">${esc(s.note)}</div>`:''}
+ <div class="adv"><b style="color:${lv==='easy'?'inherit':`var(--${lv})`}">${LV[lv].w}${lv==='easy'?' ●':''}</b>${advice(s,lv)}</div>
+ <div class="row">${done?'<span class="done">✓ Loggat</span>':`<button class="pri" data-a="log" data-p="${esc(s.id)}">Klart – logga passet</button>`}</div></div>`;
+}
+
+let wk=0;
+function weekWarn(){
+ const P=plan(),W=[];
+ const hard=[0,1,2,3,4,5,6].map(d=>P.some(p=>p.day===d&&p.int==3));
+ for(let d=0;d<7;d++)if(hard[d]&&hard[(d+1)%7])W.push('Hårda pass två dagar i rad: '+DAYS[d].toLowerCase()+' och '+DAYS[(d+1)%7].toLowerCase()+'. Försök ha minst en lättare dag emellan.');
+ const rest=[0,1,2,3,4,5,6].filter(d=>!P.some(p=>p.day===d)).length;
+ if(!rest)W.push('Ingen vilodag i veckan – lägg in minst en.');
+ const hc=hard.filter(Boolean).length;
+ if(hc>3)W.push(hc+' hårda dagar är mycket. De flesta behöver 48 timmar mellan riktigt hårda pass.');
+ const big=[0,1,2,3,4,5,6].filter(d=>P.filter(p=>p.day===d).length>=2&&P.some(p=>p.day===d&&p.int==3));
+ if(big.length)W.push('Dubbelpass med ett hårt pass på '+big.map(d=>DAYS[d].toLowerCase()).join(', ')+' – lägg det lätta passet efter det hårda.');
+ const pl=P.reduce((s,p)=>s+p.min*INT[p.int].r,0);
+ const t=today(),dates=Object.values(S.logs).map(l=>l.date).sort();
+ if(dates.length&&dates[0]<=add(t,-21)){let c=0;for(let i=1;i<=28;i++)c+=load(add(t,-i));c/=4;if(c>0&&pl>c*1.3)W.push('Planen är '+Math.round((pl/c-1)*100)+' % tyngre än dina senaste fyra veckor. Öka hellre gradvis.')}
+ return W;
+}
+function vWeek(){
+ const t=today(),mon=add(t,-dow(t)+wk*7),P=plan();
+ const pl=[0,1,2,3,4,5,6].map(d=>P.filter(p=>p.day===d).reduce((s,p)=>s+p.min*INT[p.int].r,0));
+ const mx=Math.max(1,...pl);
+ const W=weekWarn();
+ const head=`<div class="wkhead"><h2>Vecka ${isoWeek(parse(mon))}</h2><button data-a="wk" data-d="-1" aria-label="Föregående vecka">‹</button>${wk?'<button data-a="wk" data-d="0">Denna vecka</button>':''}<button data-a="wk" data-d="1" aria-label="Nästa vecka">›</button></div>`;
+ if(!P.length)return `<section class="band"><div class="wrap">${head}<div class="empty"><h3 style="font-size:28px">Lägg in ditt veckoschema</h3><p style="margin:0">Schemat upprepas varje vecka. Lägg till dina pass dag för dag, eller börja från en exempelvecka med löpning, gym, Muay Thai och simning och ändra den sedan.</p><div class="chips"><button class="pri" data-a="addp" data-day="0">Lägg till pass</button><button data-a="seed">Starta med exempelvecka</button></div></div></div></section>`;
+ return `<section class="band"><div class="wrap">${head}
+ <ul class="warn">${W.length?W.map(w=>`<li>${esc(w)}</li>`).join(''):'<li class="ok">Veckan ser balanserad ut: vilodag finns och de hårda passen är utspridda.</li>'}</ul>
+ <div class="days">${[0,1,2,3,4,5,6].map(d=>{const date=add(mon,d),ses=P.filter(p=>p.day===d);
+  return `<div class="day${date===t?' now':''}"><div class="dn">${DAYS[d].slice(0,3)}<small>${parse(date).getDate()}/${parse(date).getMonth()+1}</small></div>
+  <div><div class="chips">${ses.length?ses.map(s=>`<button class="chip${s.int==3?' hard':''}" data-a="edp" data-id="${esc(s.id)}"><i class="dot" style="background:${SP[s.sport]?.c}"></i>${esc(SP[s.sport]?.n)} <em>${INT[s.int].n.toLowerCase()} · ${esc(s.min)} min${s.note?' · '+esc(s.note):''}</em>${logged(date,s.sport)?' <span class="done">✓</span>':''}</button>`).join(''):'<span class="vila">Vila</span>'}
+  <button class="add" data-a="addp" data-day="${d}" aria-label="Lägg till pass på ${DAYS[d]}">+ Pass</button></div>
+  ${pl[d]?`<div class="bar" title="Planerad belastning"><i style="width:${(pl[d]/mx*100).toFixed(0)}%"></i></div>`:''}</div></div>`}).join('')}</div>
+ <p class="mut small">Röd ram = hårt pass. Stapeln visar dagens planerade belastning (minuter × ansträngning). ✓ = loggat.</p>
+ </div></section>`;
+}
+
+function vLog(){
+ const t=today(),days=[...Array(14)].map((_,i)=>add(t,i-13));
+ const ld=days.map(load),mx=Math.max(1,...ld);
+ const cis=Object.values(S.checkins).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,14);
+ const L=logs().slice(0,60);
+ const col={go:'var(--go)',easy:'#b88a00',rest:'var(--rest)'};
+ return `<section class="band"><div class="wrap">
+ <div class="wkhead"><h2>Senaste 14 dagarna</h2><button class="pri" data-a="log">Logga pass</button></div>
+ <div class="spark" aria-label="Belastning per dag">${ld.map(x=>`<div class="${x?'':'z'}" style="height:${x?Math.max(4,x/mx*100):2}%"></div>`).join('')}</div>
+ <div class="lbl">${days.map(d=>{const c=S.checkins[d];const r=c?ready(d):null;return `<span>${parse(d).getDate()}${r?`<b style="background:${col[r.lv]}">${r.sc}</b>`:''}</span>`}).join('')}</div>
+ <p class="mut small">Staplar = belastning (minuter × RPE). Siffrorna under är din formpoäng de dagar du gjort check-in.</p>
+ <div class="sec"><h2>Check-ins</h2>${cis.length?`<div class="scroll"><table class="stack"><thead><tr><th>Datum</th><th>Sömn</th><th>HRV</th><th>Vilopuls</th><th>Form</th></tr></thead><tbody>${cis.map(c=>{const r=ready(c.date);return `<tr><td>${esc(short(c.date))}</td><td>${c.sh?esc(sv(c.sh))+' h':'–'}</td><td>${c.hrv?esc(c.hrv)+' ms':'–'}</td><td>${c.rhr?esc(c.rhr):'–'}</td><td style="font-weight:700;color:${col[r.lv]}">${r.sc}</td></tr>`}).join('')}</tbody></table></div>`:'<p class="mut">Inga check-ins än. Gör en på morgonen under fliken Idag.</p>'}</div>
+ <div class="sec"><h2>Genomförda pass</h2>${L.length?`<div class="cards">${L.map(l=>`<div class="card" style="grid-template-columns:minmax(0,1fr) auto;align-items:center"><div><div class="top"><i class="dot" style="background:${SP[l.sport]?.c||'#888'}"></i><b>${esc(SP[l.sport]?.n||'Pass')}</b><span class="mut small">${esc(short(l.date))}</span></div><div class="mut small">${esc(l.min)} min · RPE ${esc(l.rpe)}${l.est?' (uppskattad)':''}${l.src==='garmin'?' · Garmin':''} · belastning ${(+l.min||0)*(+l.rpe||0)}${l.note?' · '+esc(l.note):''}</div></div><button class="x" data-a="dell" data-id="${esc(l.id)}" aria-label="Ta bort pass">Ta bort</button></div>`).join('')}</div>`:'<p class="mut">Inga loggade pass än. Tryck på "Klart – logga passet" efter träningen.</p>'}</div>
+ </div></section>`;
+}
+
+/* ---------- forms ---------- */
+const dlg=$('#dlg'),frm=$('#frm');
+const seg=(name,cur,n,lo,hi)=>`<div class="seg">${[...Array(n)].map((_,i)=>`<label><input type="radio" name="${name}" value="${i+1}"${cur==i+1?' checked':''}>${i+1}</label>`).join('')}</div>${lo?`<div class="ends"><span>${lo}</span><span>${hi}</span></div>`:''}`;
+const sportSel=cur=>`<select id="f-sport" name="sport">${Object.entries(SP).map(([k,v])=>`<option value="${k}"${k===cur?' selected':''}>${v.n}</option>`).join('')}</select>`;
+let onSave=null;
+function openDlg(html,fn){frm.innerHTML=html;onSave=fn;dlg.showModal();}
+frm.addEventListener('submit',e=>{e.preventDefault();if(e.submitter?.value==='cancel'){dlg.close();return}const fd=Object.fromEntries(new FormData(frm));if(onSave&&onSave(fd)!==false)dlg.close()});
+const num=v=>{const x=parseFloat(String(v??'').replace(',','.'));return isFinite(x)?x:0};
+
+function ciForm(){
+ const t=today(),c=S.checkins[t]||{};
+ openDlg(`<h2>Morgonens check-in</h2>
+ <div class="f"><span>Sömnkvalitet</span>${seg('sq',c.sq,5,'Dålig','Toppen')}</div>
+ <div class="f"><span>Energi</span>${seg('en',c.en,5,'Slut','Full av energi')}</div>
+ <div class="f"><span>Träningsvärk</span>${seg('so',c.so,5,'Ingen','Mycket')}</div>
+ <div class="f"><span>Stress</span>${seg('st',c.st,5,'Lugn','Mycket')}</div>
+ <p class="hint">${c.g?'Sömn, HRV och vilopuls är hämtade från Garmin. Du kan ändra dem om något ser fel ut.':'Från din Forerunner 265: skriv av värdena från morgonrapporten, eller koppla Garmin under fliken Garmin så fylls de i automatiskt. Alla fält nedan är valfria.'}</p>
+ <div class="two"><label class="f"><span>Sömn (h)</span><input id="f-sh" name="sh" inputmode="decimal" value="${esc(c.sh?sv(c.sh):'')}" placeholder="7,5"></label>
+ <label class="f"><span>HRV (ms)</span><input id="f-hrv" name="hrv" inputmode="numeric" value="${esc(c.hrv||'')}" placeholder="62"></label>
+ <label class="f"><span>Vilopuls</span><input id="f-rhr" name="rhr" inputmode="numeric" value="${esc(c.rhr||'')}" placeholder="48"></label></div>
+ <label class="f"><span>Garmin träningsberedskap (0–100)</span><input id="f-gr" name="gr" inputmode="numeric" value="${esc(c.gr||'')}" placeholder="t.ex. 72"></label>
+ <div class="acts"><button value="cancel">Avbryt</button><button class="pri" value="ok">Spara</button></div>`,
+ fd=>{put('checkins',t,{...c,date:t,sq:+fd.sq||0,en:+fd.en||0,so:+fd.so||0,st:+fd.st||0,sh:num(fd.sh),hrv:num(fd.hrv),rhr:num(fd.rhr),gr:Math.min(100,num(fd.gr)),at:Date.now()})});
+}
+const rpeTxt=v=>v<=2?'mycket lätt':v<=4?'lätt':v<=6?'medel':v<=8?'hårt':'max';
+function logForm(pid){
+ const p=S.plan[pid],rpe=p?INT[p.int].r:5;
+ openDlg(`<h2>Logga pass</h2>
+ <div class="two" style="grid-template-columns:repeat(2,minmax(0,1fr))"><label class="f"><span>Datum</span><input id="f-date" name="date" type="date" value="${today()}" required></label>
+ <label class="f"><span>Minuter</span><input id="f-min" name="min" inputmode="numeric" value="${esc(p?.min||60)}" required></label></div>
+ <label class="f"><span>Träningsform</span>${sportSel(p?.sport||'lop')}</label>
+ <label class="f"><span>Hur jobbigt var det? <b id="rv">${rpe} – ${rpeTxt(rpe)}</b></span><input id="f-rpe" name="rpe" type="range" min="1" max="10" value="${rpe}"></label>
+ <label class="f"><span>Anteckning</span><input id="f-note" name="note" value="${esc(p?.note||'')}" placeholder="t.ex. 6×3 min, kändes tungt"></label>
+ <div class="acts"><button value="cancel">Avbryt</button><button class="pri" value="ok">Spara</button></div>`,
+ fd=>{if(!fd.date)return false;const id='l'+uid();put('logs',id,{id,date:fd.date,sport:fd.sport,min:Math.max(1,Math.round(num(fd.min))),rpe:+fd.rpe||5,note:String(fd.note||'').slice(0,200),at:Date.now()})});
+ $('#f-rpe').addEventListener('input',e=>{$('#rv').textContent=e.target.value+' – '+rpeTxt(+e.target.value)});
+}
+function planForm(id,day){
+ const p=S.plan[id]||{day:+day||0,sport:'lop',int:2,min:60,note:''};
+ openDlg(`<h2>${id?'Ändra pass':'Nytt pass'}</h2>
+ <label class="f"><span>Dag</span><select id="f-day" name="day">${DAYS.map((d,i)=>`<option value="${i}"${i===p.day?' selected':''}>${d}</option>`).join('')}</select></label>
+ <label class="f"><span>Träningsform</span>${sportSel(p.sport)}</label>
+ <div class="f"><span>Intensitet</span><div class="seg">${[1,2,3].map(i=>`<label><input type="radio" name="int" value="${i}"${p.int==i?' checked':''}>${INT[i].n}</label>`).join('')}</div></div>
+ <label class="f"><span>Minuter</span><input id="f-pmin" name="min" inputmode="numeric" value="${esc(p.min)}" required></label>
+ <label class="f"><span>Beskrivning</span><input id="f-pnote" name="note" value="${esc(p.note)}" placeholder="t.ex. Intervaller 6×3 min, Sparring, Underkropp"></label>
+ <div class="acts">${id?'<button class="del" value="del">Ta bort</button>':''}<button value="cancel">Avbryt</button><button class="pri" value="ok">Spara</button></div>`,
+ fd=>{const nid=id||'p'+uid();put('plan',nid,{id:nid,day:+fd.day,sport:fd.sport,int:+fd.int||2,min:Math.max(1,Math.round(num(fd.min))),note:String(fd.note||'').slice(0,80),at:p.at||Date.now()})});
+ const d=frm.querySelector('.del');if(d)d.addEventListener('click',e=>{e.preventDefault();dlg.close();del('plan',id)});
+}
+async function seed(){
+ const ex=[[0,'gym',2,60,'Underkropp'],[1,'mt',3,90,'Sparring'],[2,'lop',1,45,'Lugn distans'],[3,'gym',2,60,'Överkropp'],[4,'mt',2,75,'Teknik och mitts'],[5,'lop',3,60,'Intervaller 6×3 min'],[5,'sim',1,30,'Lugn teknik']];
+ let t=Date.now();
+ for(const[day,sport,int,min,note]of ex){const id='p'+uid();await put('plan',id,{id,day,sport,int,min,note,at:t++})}
+}
+
+/* ---------- routing / render ---------- */
+const VIEWS={idag:vToday,vecka:vWeek,logg:vLog,garmin:vGarmin};
+const route=()=>{const h=location.hash.slice(1);return VIEWS[h]?h:'idag'};
+function render(){
+ const r=route();
+ $('#view').innerHTML=VIEWS[r]();
+ for(const k in VIEWS){const a=$('#t-'+k);if(k===r)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')}
+ $('#foot').textContent='Allt sparas i den här webbläsaren. Ta en säkerhetskopia under fliken Garmin ibland.';
+}
+addEventListener('hashchange',()=>{render();scrollTo(0,0)});
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
+ if(a==='ci')ciForm();
+ else if(a==='log')logForm(b.dataset.p);
+ else if(a==='addp')planForm(null,b.dataset.day);
+ else if(a==='edp')planForm(b.dataset.id);
+ else if(a==='seed')seed();
+ else if(a==='dell')del('logs',b.dataset.id);
+ else if(a==='wk'){wk=b.dataset.d==='0'?0:wk+(+b.dataset.d);render()}
+ else if(a==='go')location.hash=b.dataset.h;
+ else if(a==='sync')sync(true);
+ else if(a==='savekey')saveKey();
+ else if(a==='rmkey'){CFG={};saveCfg();render()}
+ else if(a==='export')exportData();
+ else if(a==='import')$('#f-imp').click();
+});
+render();
+
+/* ---------- Garmin via Intervals.icu ---------- */
+var syncing=false;
+function ago(t){const m=Math.round((Date.now()-t)/60000);return m<1?'nyss':m<60?m+' min sedan':m<1440?Math.round(m/60)+' h sedan':Math.round(m/1440)+' d sedan'}
+const API='https://intervals.icu/api/v1/athlete/0/';
+async function api(path,key){
+ const r=await fetch(API+path,{headers:{Authorization:'Basic '+btoa('API_KEY:'+(key||CFG.key))}});
+ if(r.status===401||r.status===403)throw new Error('auth');
+ if(!r.ok)throw new Error('http');
+ return r.json();
+}
+const errTxt=e=>e.message==='auth'?'Nyckeln godkändes inte. Kolla att du kopierat hela API-nyckeln.':'Kunde inte nå Intervals.icu. Kolla nätet och försök igen.';
+function sportOf(a){
+ const n=String(a.name||'').toLowerCase(),t=String(a.type||'');
+ if(/muay|thai|kickbox|boxning|boxing|mma|sparr|kampsport/.test(n)||/box|martial/i.test(t))return'mt';
+ if(/run/i.test(t))return'lop';
+ if(/swim/i.test(t))return'sim';
+ if(/weight|strength/i.test(t)||/gym|styrka/.test(n))return'gym';
+ return'annat';
+}
+function rpeOf(a,min){
+ const r=+(a.icu_rpe||a.perceived_exertion||0);
+ if(r>=1&&r<=10)return[Math.round(r),false];
+ const L=+(a.icu_training_load||0);
+ if(L>0&&min>0)return[Math.max(1,Math.min(10,Math.round(L/(min/60)/12.5))),true];
+ return[5,true];
+}
+async function sync(manual){
+ if(!CFG.key||syncing)return;
+ syncing=true;if(manual)render();
+ try{
+  const t=today(),old=add(t,CFG.last?-10:-42);
+  const[w,acts]=await Promise.all([api('wellness?oldest='+old+'&newest='+t),api('activities?oldest='+old+'&newest='+t)]);
+  let nw=0,na=0;const ci={...S.checkins},lg={...S.logs},skip=new Set(CFG.skip||[]);
+  for(const x of Array.isArray(w)?w:[]){
+   const d=String(x.id||'');if(!/^\d{4}-\d{2}-\d{2}$/.test(d))continue;
+   const sh=x.sleepSecs>0?Math.round(x.sleepSecs/900)/4:0,hrv=x.hrv>0?Math.round(x.hrv):0,rhr=x.restingHR>0?Math.round(x.restingHR):0;
+   if(!sh&&!hrv&&!rhr)continue;
+   const c=ci[d]||{date:d},n={...c,date:d,g:1};
+   if(sh&&!c.sh)n.sh=sh;if(hrv&&!c.hrv)n.hrv=hrv;if(rhr&&!c.rhr)n.rhr=rhr;
+   if(JSON.stringify(n)!==JSON.stringify(c)){ci[d]=n;nw++}
+  }
+  for(const a of Array.isArray(acts)?acts:[]){
+   if(!a||!a.id||!a.start_date_local)continue;
+   const id='g'+String(a.id).replace(/[^\w-]/g,'');if(lg[id]||skip.has(id))continue;
+   const d=String(a.start_date_local).slice(0,10),sp=sportOf(a),min=Math.round((a.moving_time||a.elapsed_time||0)/60);
+   if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||min<5)continue;
+   if(Object.values(lg).some(l=>l.date===d&&l.sport===sp&&l.src!=='garmin'))continue;
+   const[rpe,est]=rpeOf(a,min);
+   lg[id]={id,date:d,sport:sp,min,rpe,est,src:'garmin',note:String(a.name||'').slice(0,80),at:Date.now()};na++;
+  }
+  S.checkins=ci;S.logs=lg;LM=null;saveLocal();
+  CFG.last=Date.now();CFG.err='';saveCfg();
+  if(manual)toast(nw||na?'Hämtat från Garmin: '+nw+' dagar med morgonvärden, '+na+' pass':'Allt är redan uppdaterat');
+ }catch(e){CFG.err=errTxt(e);saveCfg();if(manual)toast(CFG.err)}
+ syncing=false;render();
+}
+async function saveKey(){
+ const k=$('#f-key').value.trim(),st=$('#kst');if(!k)return;
+ st.style.display='block';st.className='stat';st.textContent='Testar nyckeln…';
+ try{await api('wellness?oldest='+add(today(),-1)+'&newest='+today(),k);CFG={key:k};saveCfg();await sync(true)}
+ catch(e){st.className='stat err';st.textContent=errTxt(e)}
+}
+function vGarmin(){
+ const on=!!CFG.key;
+ return `<section class="band"><div class="wrap"><div class="set">
+ <h2>Garmin via Intervals.icu</h2>
+ ${on?`<div class="stat ${CFG.err?'err':'ok'}">${CFG.err?esc(CFG.err):'Kopplad. '+(CFG.last?'Senast hämtat '+esc(ago(CFG.last))+'.':'')}</div>
+ <div class="chips"><button class="pri" data-a="sync">${syncing?'Hämtar…':'Hämta nu'}</button><button data-a="rmkey">Koppla från</button></div>`:
+ `<p style="margin:0">Hämta sömn, HRV, vilopuls och dina pass automatiskt från din Garmin. Så här gör du:</p>
+ <ol class="steps"><li>Logga in på <a href="https://intervals.icu/settings" target="_blank" rel="noopener">intervals.icu</a> och gå till <b>Settings</b>.</li><li>Scrolla längst ner till <b>Developer Settings</b>.</li><li>Tryck på <b>Generate</b> vid API key och kopiera nyckeln.</li><li>Klistra in den här och tryck <b>Spara</b>.</li></ol>
+ <label class="f"><span>API-nyckel</span><input id="f-key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Klistra in nyckeln"></label>
+ <div class="chips"><button class="pri" data-a="savekey">Spara</button></div><div id="kst" class="stat" style="display:none"></div>`}
+ <p class="mut small" style="margin:0">Nyckeln sparas bara i den här webbläsaren och skickas bara till Intervals.icu.</p>
+ <h2 class="sec" style="margin-bottom:0">Bra att veta</h2>
+ <ul style="margin:0;padding-left:20px;display:grid;gap:6px">
+ <li>Appen hämtar nytt från Garmin när du öppnar den, högst var 30:e minut.</li>
+ <li>Morgonvärdena syns när klockan har synkat efter att du vaknat. Hur du mår fyller du fortfarande i själv.</li>
+ <li>Döp gärna Muay Thai-passen i Garmin till något med "Muay Thai", så känns de igen.</li>
+ <li>Pass utan ansträngningsvärde får en uppskattad RPE. Gympass utan puls får 5.</li>
+ </ul>
+ <h2 class="sec" style="margin-bottom:0">Säkerhetskopia</h2>
+ <p style="margin:0">Schema, check-ins och logg sparas i den här webbläsaren. Ladda ner en kopia ibland, eller för att flytta till en annan telefon.</p>
+ <div class="chips"><button data-a="export">Ladda ner kopia</button><button data-a="import">Läs in kopia</button></div>
+ <input type="file" id="f-imp" accept="application/json,.json" hidden>
+ </div></div></section>`;
+}
+function exportData(){
+ const b=new Blob([JSON.stringify({app:'formkoll',v:1,...S},null,1)],{type:'application/json'});
+ const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='formkoll-'+today()+'.json';document.body.appendChild(a);a.click();a.remove();
+}
+document.addEventListener('change',e=>{
+ if(e.target.id!=='f-imp'||!e.target.files[0])return;
+ e.target.files[0].text().then(t=>{const o=JSON.parse(t);
+  if(!o||typeof o.plan!=='object'||typeof o.checkins!=='object'||typeof o.logs!=='object')throw 0;
+  S={plan:o.plan,checkins:o.checkins,logs:o.logs};LM=null;saveLocal();render();toast('Kopian är inläst');
+ }).catch(()=>toast('Filen kunde inte läsas'));
+});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a=dell]');if(b&&b.dataset.id.startsWith('g')){CFG.skip=[...(CFG.skip||[]),b.dataset.id].slice(-500);saveCfg()}},true);
+const auto=()=>{if(CFG.key&&(!CFG.last||Date.now()-CFG.last>30*60000))sync(false)};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){render();auto()}});
+auto();
+
+}
+</script>
+</body>
+</html>
